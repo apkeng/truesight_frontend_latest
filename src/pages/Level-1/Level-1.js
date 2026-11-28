@@ -33,8 +33,7 @@ import TaskDetails from "../../components/task/TaskDetails";
 import Events from "../Events";
 import EventDetails from "../Events/EventDetails";
 import Cookies from "js-cookie";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "../../firebase/firebase-config";
+import { getUser } from "../../utils/apiServices";
 
 function Level1Dashboard() {
   const [mainbar, setMainbar] = useState("Dashboard");
@@ -90,11 +89,9 @@ function Level1Dashboard() {
       const uid = Cookies.get("uid");
       if (uid) {
         try {
-          const userDoc = doc(db, "users", uid);
-          const docSnap = await getDoc(userDoc);
-          if (docSnap.exists()) {
-            setUserData(docSnap.data());
-          }
+          // Via the backend: profiles are no longer publicly readable in Firestore.
+          const user = await getUser(uid);
+          if (user) setUserData(user);
         } catch (error) {
           console.error("Error fetching user data:", error);
         }

@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { FaFileAlt } from "react-icons/fa";
 import Cookies from "js-cookie";
-import { getUser, getProjects, getStudyPlans } from "../../../utils/apiServices";
-import { collection, query, where, getDocs } from "firebase/firestore";
-import { db } from "../../../firebase/firebase-config";
+import { getUser, getProjects, getStudyPlans, getInstituteMembers } from "../../../utils/apiServices";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import {
@@ -97,21 +95,10 @@ const Dashboard = () => {
 
         // Fetch Users (Student Roll) if instituteCode is resolved
         if (resolvedInstituteCode) {
-          const usersRef = collection(db, "users");
-          const q = query(usersRef, where("instituteCode", "==", resolvedInstituteCode));
-          const querySnapshot = await getDocs(q);
-          const fetchedUsers = querySnapshot.docs
-            .map((doc) => {
-              const data = doc.data();
-              const createdAt = data.createdAt ? data.createdAt.toDate() : new Date();
-              return {
-                ...data,
-                _id: doc.id,
-                createdAt,
-              };
-            })
-            .sort((a, b) => b.createdAt - a.createdAt);
-          setUsers(fetchedUsers);
+          // Via the backend (already scoped to the teacher's institute and
+          // sorted newest first): profiles are no longer publicly readable.
+          const members = await getInstituteMembers();
+          setUsers(members.map((m) => ({ ...m, createdAt: m.createdAt ? new Date(m.createdAt) : null })));
         }
 
       } catch (error) {
