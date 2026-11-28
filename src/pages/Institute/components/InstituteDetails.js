@@ -1,93 +1,89 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import Cookies from "js-cookie";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
-import { db } from "../../../firebase/firebase-config";
 import Textbox from "../../../components/Textbox";
 import Button from "../../../components/Button";
 import Dropdown from "../../../components/Dropdown";
-import { ToastContainer, toast } from "react-toastify";
+import Loading from "../../../components/Loading";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import {
+  getInstituteDetails,
+  getUser,
+  updateInstituteDetails,
+  updateUser,
+} from "../../../utils/apiServices";
 
 export default function InstituteDetails() {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
     setValue,
   } = useForm();
+  const [loading, setLoading] = useState(true);
+  const [savedInstituteName, setSavedInstituteName] = useState("");
 
+  // Through the backend: the browser isn't signed in to Firebase, so reading
+  // instituteDetails from Firestore directly was always refused.
   useEffect(() => {
     const uid = Cookies.get("uid");
-    if (uid) {
-      const fetchUserDetails = async () => {
-        const userDocRef = doc(db, "users", uid);
-        const instituteDocRef = doc(db, "instituteDetails", uid);
-
-        try {
-          const [userDocSnap, instituteDocSnap] = await Promise.all([
-            getDoc(userDocRef),
-            getDoc(instituteDocRef),
-          ]);
-
-          // Setting values from user collection
-          if (userDocSnap.exists()) {
-            setValue("email", userDocSnap.data().email);
-            if (!instituteDocSnap.exists()) {
-              // Only set these if not present in instituteDetails
-              setValue("instituteName", userDocSnap.data().instituteName);
-              setValue("instituteCode", userDocSnap.data().instituteCode);
-            }
-          } else {
-            toast.error("No user details found.");
-          }
-
-          // Setting values from instituteDetails collection
-          if (instituteDocSnap.exists()) {
-            const data = instituteDocSnap.data();
-            setValue("instituteName", data.instituteName);
-            setValue("instituteCode", data.instituteCode);
-            setValue("address", data.address);
-            setValue("contactNumber", data.contactNumber);
-            setValue("type", data.type);
-          }
-        } catch (error) {
-          console.error("Error fetching details:", error);
-          toast.error("Failed to fetch details.");
-        }
-      };
-
-      fetchUserDetails();
+    if (!uid) {
+      setLoading(false);
+      return;
     }
+    let cancelled = false;
+    Promise.all([getUser(uid), getInstituteDetails(uid)])
+      .then(([user, details]) => {
+        if (cancelled) return;
+        if (!user) toast.error("No user details found.");
+        setValue("email", user?.email || "");
+        const name = details?.instituteName || user?.instituteName || "";
+        setValue("instituteName", name);
+        setSavedInstituteName(user?.instituteName || "");
+        setValue("instituteCode", details?.instituteCode || user?.instituteCode || "");
+        if (details) {
+          setValue("address", details.address || "");
+          setValue("contactNumber", details.contactNumber || "");
+          setValue("type", details.type || "");
+        }
+      })
+      .catch((error) => {
+        console.error("Error fetching details:", error);
+        if (!cancelled) toast.error(error.message || "Failed to fetch details.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [setValue]);
 
   const onSubmit = async (data) => {
     const uid = Cookies.get("uid");
-    if (uid) {
-      const docRef = doc(db, "instituteDetails", uid);
-      const userDocRef = doc(db, "users", uid);
-      try {
-        await setDoc(docRef, data, { merge: true });
-
-        // Check if instituteName has changed, and update in users collection
-        const userDocSnap = await getDoc(userDocRef);
-        if (
-          userDocSnap.exists() &&
-          data.instituteName !== userDocSnap.data().instituteName
-        ) {
-          await updateDoc(userDocRef, {
-            instituteName: data.instituteName,
-          });
-          toast.success("User details updated successfully.");
-        }
-
-        toast.success("Institute details submitted successfully!");
-      } catch (error) {
-        console.error("Error saving institute details:", error);
-        toast.error("Failed to save institute details.");
-      }
-    } else {
+    if (!uid) {
       toast.error("User ID not found. Please log in again.");
+      return;
+    }
+    try {
+      await updateInstituteDetails(uid, {
+        instituteName: data.instituteName,
+        instituteCode: data.instituteCode,
+        address: data.address,
+        contactNumber: data.contactNumber,
+        type: data.type,
+        email: data.email,
+      });
+      // Keep the name on the admin's own profile in step.
+      if (data.instituteName !== savedInstituteName) {
+        await updateUser(uid, { instituteName: data.instituteName });
+        setSavedInstituteName(data.instituteName);
+      }
+      toast.success("Institute details saved!");
+    } catch (error) {
+      console.error("Error saving institute details:", error);
+      toast.error(error.message || "Failed to save institute details.");
     }
   };
 
@@ -96,9 +92,10 @@ export default function InstituteDetails() {
     toast.error("Errors in form!");
   };
 
+  if (loading) return <Loading message="Loading institute details..." />;
+
   return (
     <>
-      <ToastContainer autoClose={2000} />
       <div className="bg-white mt-3 px-2 md:px-4 py-4 shadow-md rounded">
         <div className="container mx-auto px-4">
           <h2 className="text-2xl font-semibold leading-tight py-2">
@@ -184,7 +181,8 @@ export default function InstituteDetails() {
             <div className="flex justify-end">
               <Button
                 type="submit"
-                label="Submit"
+                label={isSubmitting ? "Saving..." : "Submit"}
+                disabled={isSubmitting}
                 className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
               />
             </div>

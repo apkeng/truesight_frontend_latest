@@ -3,17 +3,9 @@ import { MdAdminPanelSettings } from "react-icons/md";
 import { FaClipboard } from "react-icons/fa";
 import { FaUsers } from "react-icons/fa";
 import { FaArrowsToDot } from "react-icons/fa6";
-import Cookies from "js-cookie";
 import clsx from "clsx";
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  where,
-} from "firebase/firestore";
-import { db } from "../../../firebase/firebase-config";
+import Loading from "../../../components/Loading";
+import { getInstituteMembers } from "../../../utils/apiServices";
 import moment from "moment";
 import { getInitials } from "../../../utils";
 
@@ -74,15 +66,6 @@ const UserTable = ({ users }) => {
   );
 };
 
-export const summary = {
-  totalTasks: 10,
-  tasks: {
-    completed: 3,
-    "in progress": 5,
-    todo: 2,
-  },
-};
-
 const Card = ({ label, count, bg, icon }) => {
   return (
     <div className="w-full h-32 bg-white p-5 shadow-md rounded-md flex items-center justify-between">
@@ -106,78 +89,42 @@ const Card = ({ label, count, bg, icon }) => {
 
 const Dashboard = () => {
   const [users, setUsers] = useState([]);
-  const [instituteCode, setInstituteCode] = useState("");
-  const totals = summary.tasks;
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
+  // Through the backend in one call (the old version looked up the institute
+  // code, then re-ran itself to fetch users, so the first paint was empty).
   useEffect(() => {
-    const fetchInstituteCode = async () => {
-      const uid = Cookies.get("uid");
-      if (uid) {
-        const userDoc = doc(db, "users", uid);
-        const docSnap = await getDoc(userDoc);
-        if (docSnap.exists()) {
-          const code = docSnap.data().instituteCode || "";
-          setInstituteCode(code);
-        }
-      }
+    let cancelled = false;
+    getInstituteMembers()
+      .then((members) => {
+        if (!cancelled) setUsers(members);
+      })
+      .catch((error) => {
+        console.error("Failed to load institute members:", error);
+        if (!cancelled) setLoadError(error.message || "Couldn't load your institute.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
+  }, []);
 
-    const fetchUsers = async () => {
-      if (instituteCode) {
-        const usersRef = collection(db, "users");
-        const q = query(usersRef, where("instituteCode", "==", instituteCode));
-        const querySnapshot = await getDocs(q);
-        const fetchedUsers = querySnapshot.docs.map((doc) => {
-          const data = doc.data();
-          // Convert createdAt from Timestamp to Date
-          const createdAt = data.createdAt
-            ? data.createdAt.toDate()
-            : new Date();
-          return {
-            ...data,
-            _id: doc.id,
-            createdAt, // Use the converted Date
-          };
-        });
-        setUsers(fetchedUsers);
-      }
-    };
+  // Real counts (these cards used to show hard-coded sample task numbers).
+  const stats = useMemo(() => {
+    const members = users.filter((u) => u.role !== "Institute Admin");
+    return [
+      { _id: "1", label: "TOTAL USERS", total: members.length, icon: <FaUsers />, bg: "bg-[#1d4ed8]" },
+      { _id: "2", label: "TEACHERS", total: members.filter((u) => u.role === "Level-1").length, icon: <MdAdminPanelSettings />, bg: "bg-[#0f766e]" },
+      { _id: "3", label: "STUDENTS", total: members.filter((u) => u.role === "Level-2").length, icon: <FaClipboard />, bg: "bg-[#f59e0b]" },
+      { _id: "4", label: "DISABLED", total: members.filter((u) => u.isActive === false).length, icon: <FaArrowsToDot />, bg: "bg-[#be185d]" },
+    ];
+  }, [users]);
 
-    fetchInstituteCode().then(() => {
-      if (instituteCode) fetchUsers();
-    });
-  }, [instituteCode]);
-
-  const stats = useMemo(() => [
-    {
-      _id: "1",
-      label: "TOTAL USERS",
-      total: users.length,
-      icon: <FaUsers />,
-      bg: "bg-[#1d4ed8]",
-    },
-    {
-      _id: "2",
-      label: "COMPLTED TASK",
-      total: totals["completed"] || 0,
-      icon: <MdAdminPanelSettings />,
-      bg: "bg-[#0f766e]",
-    },
-    {
-      _id: "3",
-      label: "TASK IN PROGRESS ",
-      total: totals["in progress"] || 0,
-      icon: <FaClipboard />,
-      bg: "bg-[#f59e0b]",
-    },
-    {
-      _id: "4",
-      label: "TODOS",
-      total: totals["todo"],
-      icon: <FaArrowsToDot />,
-      bg: "bg-[#be185d]",
-    },
-  ], [users, totals]);
+  if (loading) return <Loading message="Loading dashboard..." />;
+  if (loadError) return <p className="py-8 text-center text-sm text-gray-600">{loadError}</p>;
 
   return (
     <div className="h-full py-4">

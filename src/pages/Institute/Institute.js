@@ -7,11 +7,10 @@ import {
   faDashboard,
   faUser,
   faProjectDiagram,
-  faStar,
   faBuilding,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
-import { Route, Routes, useNavigate } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Dashboard from "./components/Dashboard";
 import Team from "./components/Team";
 import Settings from "./components/Settings";
@@ -21,15 +20,32 @@ import InstituteDetails from "./components/InstituteDetails";
 import MyCollaborations from "../shared/components/MyCollaborations";
 import logo from "../../assets/logo_colour.png";
 import Cookies from "js-cookie";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "../../firebase/firebase-config";
+import { getUser } from "../../utils/apiServices";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import searchIcon from "../../assets/icons/header/searchbar icon.png";
 
+// URL segment under /institutedashboard -> sidebar/breadcrumb label.
+const SECTIONS = {
+  "": "Dashboard",
+  dashboard: "Dashboard",
+  team: "Team",
+  "institute-details": "Institute Details",
+  profile: "Profile",
+  "my-collaborations": "My Collaborations",
+  settings: "Settings",
+};
+
 function InstituteDashboard() {
-  const [mainbar, setMainbar] = useState("Dashboard");
+  const location = useLocation();
+  const segment = location.pathname.replace(/^\/institutedashboard\/?/, "").split("/")[0];
+  // Derived from the URL so a direct load / refresh / back button highlights
+  // the page actually shown (it used to always start on "Dashboard").
+  const mainbar = SECTIONS[segment] || "Dashboard";
   const [searchQuery, setSearchQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const [userData, setUserData] = useState(null);
+  const [userLoading, setUserLoading] = useState(true);
   const timerRef = useRef(null);
 
   const { logout } = useAuth();
@@ -60,8 +76,6 @@ function InstituteDashboard() {
     if (section === "Logout") {
       logout();
     } else {
-      setMainbar(section);
-
       const baseRoute = "/institutedashboard";
       const route = `${baseRoute}/${section.toLowerCase().replace(/ /g, "-")}`;
       navigate(route);
@@ -80,27 +94,32 @@ function InstituteDashboard() {
     return [mainbar];
   };
 
-  // Fetch user data
+  // The signed-in admin, via the backend (this app never signs the browser in
+  // to Firebase, so direct Firestore reads only work where rules are public).
   useEffect(() => {
-    const fetchUserData = async () => {
-      const uid = Cookies.get("uid");
-      if (uid) {
-        try {
-          const userDoc = doc(db, "users", uid);
-          const docSnap = await getDoc(userDoc);
-          if (docSnap.exists()) {
-            setUserData(docSnap.data());
-          }
-        } catch (error) {
-          console.error("Error fetching user data:", error);
-        }
-      }
+    let cancelled = false;
+    const uid = Cookies.get("uid");
+    if (!uid) {
+      setUserLoading(false);
+      return undefined;
+    }
+    getUser(uid)
+      .then((user) => {
+        if (!cancelled) setUserData(user || null);
+      })
+      .catch((error) => console.error("Error fetching user data:", error))
+      .finally(() => {
+        if (!cancelled) setUserLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
-    fetchUserData();
   }, []);
 
   return (
     <div className="min-h-screen w-screen bg-gray-50 flex">
+      {/* One toast host for every institute page and dialog. */}
+      <ToastContainer autoClose={3000} />
       {/* Sidebar */}
       <div className="w-64 h-screen fixed left-0 top-0 backdrop-blur-xl bg-white/30 border-r border-white/20 shadow-2xl flex flex-col">
         {/* Logo Section */}
@@ -221,26 +240,6 @@ function InstituteDashboard() {
                 My Collaborations
               </span>
             </div>
-
-            {/* Rewards */}
-            <div
-              onClick={() => selectMenuOption("Rewards")}
-              className={`cursor-pointer flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-300 ${
-                mainbar === "Rewards"
-                  ? "bg-blue-500/20 backdrop-blur-sm text-blue-600 border border-blue-400/30 shadow-lg"
-                  : "text-gray-900 hover:bg-white/40 hover:backdrop-blur-sm border border-transparent hover:border-white/30"
-              }`}
-            >
-              <div className="w-6 h-6 flex items-center justify-center">
-                <FontAwesomeIcon 
-                  icon={faStar} 
-                  className={`w-6 h-6 ${mainbar === "Rewards" ? "text-blue-600" : "text-gray-900"}`} 
-                />
-              </div>
-              <span className={`text-sm font-normal ${mainbar === "Rewards" ? "text-blue-600 font-medium" : "text-gray-900"}`}>
-                Rewards
-              </span>
-            </div>
           </div>
         </div>
 
@@ -255,12 +254,21 @@ function InstituteDashboard() {
               className="rounded-full"
             />
             <div className="flex-1 min-w-0">
-              <p className="text-base font-medium text-gray-900 truncate">
-                {userData?.name || "Lav Shashank"}
-              </p>
-              <p className="text-sm font-normal text-gray-900 truncate">
-                {userData?.email || "lavshashank431@gmail.com"}
-              </p>
+              {userLoading ? (
+                <>
+                  <div className="h-4 w-28 mb-1 rounded bg-gray-200 animate-pulse" />
+                  <div className="h-3 w-36 rounded bg-gray-200 animate-pulse" />
+                </>
+              ) : (
+                <>
+                  <p className="text-base font-medium text-gray-900 truncate">
+                    {userData?.name || "Institute Admin"}
+                  </p>
+                  <p className="text-sm font-normal text-gray-900 truncate">
+                    {userData?.email || ""}
+                  </p>
+                </>
+              )}
             </div>
           </div>
           
@@ -384,6 +392,7 @@ function InstituteDashboard() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/institute-details" element={<InstituteDetails />} />
           <Route path="/my-collaborations" element={<MyCollaborations />} />
+          <Route path="*" element={<Navigate to="/institutedashboard/dashboard" replace />} />
         </Routes>
       </div>
     </div>

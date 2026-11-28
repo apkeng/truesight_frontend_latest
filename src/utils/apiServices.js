@@ -94,6 +94,24 @@ export const updateUser = async (userId, userData) => {
   return response;
 };
 
+/** Institute Admin: everyone in the caller's institute (Institute Admins included, flagged by role). */
+export const getInstituteMembers = async () => {
+  const response = await apiClient.get('/api/users/institute/members');
+  return response.users || [];
+};
+
+/** Institute Admin: add a teacher/student to the caller's institute. Returns the new member. */
+export const createInstituteUser = async (userData) => {
+  const response = await apiClient.post('/api/users', userData);
+  return response.user;
+};
+
+/** Institute Admin: remove a teacher/student (profile and login). */
+export const deleteInstituteUser = async (userId) => {
+  const response = await apiClient.delete(`/api/users/${userId}`);
+  return response;
+};
+
 export const resetUserPassword = async (userId, newPassword) => {
   const response = await apiClient.post(`/api/users/${userId}/reset-password`, { newPassword });
   return response;

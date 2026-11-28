@@ -1,15 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import Cookies from "js-cookie";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { db } from "../../../firebase/firebase-config";
 import Textbox from "../../../components/Textbox";
 import Button from "../../../components/Button";
-import { ToastContainer, toast } from "react-toastify";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faUser, faBuilding, faUserTie, faGraduationCap, faShieldHalved } from "@fortawesome/free-solid-svg-icons";
-import { verifyPassword } from "../../../utils/apiServices";
+import { getInstituteDetails, getUser, updateInstituteDetails, updateUser, verifyPassword } from "../../../utils/apiServices";
 import ModalWrapper from "../../../components/ModalWrapper";
 
 
@@ -75,71 +73,55 @@ export default function Profile() {
     formState: { errors },
   } = useForm();
 
+  // Through the backend: the browser isn't signed in to Firebase, so
+  // Firestore writes from here were refused.
   useEffect(() => {
     const uid = Cookies.get("uid");
-    if (uid) {
-      const fetchUserDetails = async () => {
-        const docRef = doc(db, "users", uid);
-
-        try {
-          const docSnap = await getDoc(docRef);
-          if (docSnap.exists()) {
-            const data = docSnap.data();
-            setUserData(data);
-            setValue("name", data.name);
-            setValue("email", data.email);
-            setValue("instituteCode", data.instituteCode);
-            setValue("instituteName", data.instituteName);
-            setValue("phone", data.phone);
-            setValue("role", data.role);
-            setValue("photoURL", data.photoURL || "No photo available");
-          } else {
-            toast.error("No user details found.");
-          }
-        } catch (error) {
-          console.error("Error fetching user details:", error);
-          toast.error("Failed to fetch user details.");
+    if (!uid) return;
+    getUser(uid)
+      .then((data) => {
+        if (!data) {
+          toast.error("No user details found.");
+          return;
         }
-      };
-
-      fetchUserDetails();
-    }
+        setUserData(data);
+        setValue("name", data.name);
+        setValue("email", data.email);
+        setValue("instituteCode", data.instituteCode);
+        setValue("instituteName", data.instituteName);
+        setValue("phone", data.phone);
+        setValue("role", data.role);
+        setValue("photoURL", data.photoURL || "");
+      })
+      .catch((error) => {
+        console.error("Error fetching user details:", error);
+        toast.error(error.message || "Failed to fetch user details.");
+      });
   }, [setValue]);
 
   const onSubmit = async (data) => {
     const uid = Cookies.get("uid");
-    if (uid) {
-      const userDocRef = doc(db, "users", uid);
-      const instituteDetailsRef = doc(db, "instituteDetails", uid);
-      try {
-        // Perform updates if instituteName is different from current value
-        const userDoc = await getDoc(userDocRef);
-        if (
-          userDoc.exists() &&
-          data.instituteName !== userDoc.data().instituteName
-        ) {
-          await updateDoc(userDocRef, {
-            instituteName: data.instituteName,
-          });
-
-          const instituteDoc = await getDoc(instituteDetailsRef);
-          if (instituteDoc.exists()) {
-            await updateDoc(instituteDetailsRef, {
-              instituteName: data.instituteName,
-            });
-          }
-          toast.success("Institute name updated!");
-        }
-
-        // Update other user details
-        await updateDoc(userDocRef, data);
-        toast.success("Profile updated successfully!");
-      } catch (error) {
-        console.error("Error updating profile:", error);
-        toast.error("Failed to update profile.");
-      }
-    } else {
+    if (!uid) {
       toast.error("User ID not found. Please log in again.");
+      return;
+    }
+    try {
+      // Only the self-editable fields; role/email/institute code stay as they are.
+      await updateUser(uid, {
+        name: data.name,
+        phone: data.phone,
+        photoURL: data.photoURL,
+        instituteName: data.instituteName,
+      });
+      if (userData && data.instituteName !== userData.instituteName) {
+        const details = await getInstituteDetails(uid).catch(() => null);
+        if (details) await updateInstituteDetails(uid, { instituteName: data.instituteName });
+      }
+      setUserData((current) => ({ ...current, ...data }));
+      toast.success("Profile updated successfully!");
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      toast.error(error.message || "Failed to update profile.");
     }
   };
 
@@ -150,7 +132,6 @@ export default function Profile() {
 
   return (
     <>
-      <ToastContainer autoClose={2000} />
       <div className="bg-white mt-3 px-2 md:px-4 py-4 shadow-md rounded">
         <div className="container mx-auto px-4 py-2">
           {/* Profile Header */}

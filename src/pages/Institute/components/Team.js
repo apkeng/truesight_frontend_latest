@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import Cookies from "js-cookie";
+import React, { useCallback, useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import Title from "../../../components/Title";
 import Button from "../../../components/Button";
 import { IoMdAdd } from "react-icons/io";
@@ -8,67 +8,43 @@ import clsx from "clsx";
 import ConfirmatioDialog, { UserAction } from "../../../components/Dialogs";
 import AddUser from "../../../components/AddUser";
 import ResetPasswordDialog from "../../../components/ResetPasswordDialog";
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  where,
-} from "firebase/firestore";
-import { db } from "../../../firebase/firebase-config";
+import Loading from "../../../components/Loading";
+import { deleteInstituteUser, getInstituteMembers } from "../../../utils/apiServices";
 
 const Team = () => {
   const [openDialog, setOpenDialog] = useState(false);
   const [open, setOpen] = useState(false);
   const [openAction, setOpenAction] = useState(false);
   const [selected, setSelected] = useState(null);
-  const [instituteCode, setInstituteCode] = useState("");
   const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [resetPasswordUser, setResetPasswordUser] = useState(null);
   const [openResetPassword, setOpenResetPassword] = useState(false);
 
-  useEffect(() => {
-    const fetchInstituteCode = async () => {
-      const uid = Cookies.get("uid");
-      if (uid) {
-        const userDoc = doc(db, "users", uid);
-        const docSnap = await getDoc(userDoc);
-        if (docSnap.exists()) {
-          setInstituteCode(docSnap.data().instituteCode || "");
-        }
-      }
-    };
-
-    const fetchUsers = async () => {
-      if (instituteCode) {
-        const usersRef = collection(db, "users");
-        const q = query(usersRef, where("instituteCode", "==", instituteCode));
-        const querySnapshot = await getDocs(q);
-        const usersData = querySnapshot.docs
-          .map((doc) => ({
-            _id: doc.id,
-            ...doc.data(),
-          }))
-          .filter((user) => user.role !== "Institute Admin"); // Filter out 'Institute Admin'
-        setUsers(usersData);
-      }
-    };
-
-    fetchInstituteCode();
-    fetchUsers(); // Adjusted to call after the instituteCode is set
-  }, [instituteCode]);
-
-  // Callback function to update users
-  const handleUserAddedOrUpdated = (updatedUser) => {
-    if (selected) {
-      setUsers(
-        users.map((user) => (user._id === updatedUser._id ? updatedUser : user))
-      );
-    } else {
-      setUsers([...users, updatedUser]);
+  // Loaded through the backend: the browser isn't signed in to Firebase, and
+  // the old two-step Firestore lookup showed an empty table until it finished.
+  const loadUsers = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const members = await getInstituteMembers();
+      setUsers(members.filter((user) => user.role !== "Institute Admin"));
+    } catch (error) {
+      console.error("Failed to load team:", error);
+      setLoadError(error.message || "Couldn't load your team.");
+    } finally {
+      setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
+
+  // Re-read the list after an add/edit so it shows what was actually saved.
+  const handleUserAddedOrUpdated = () => {
+    loadUsers();
   };
 
   const userActionHandler = () => {};
@@ -76,12 +52,15 @@ const Team = () => {
   const deleteHandler = async () => {
     if (selected) {
       try {
-        await deleteDoc(doc(db, "users", selected));
-        setOpenDialog(false); // Close the dialog after deleting
-        setUsers(users.filter((user) => user._id !== selected)); // Update the local state
-        setSelected(null); // Reset selected after deletion
+        await deleteInstituteUser(selected);
+        setUsers((current) => current.filter((user) => user._id !== selected));
+        toast.success("User removed.");
       } catch (error) {
         console.error("Failed to delete user:", error);
+        toast.error(error.message || "Failed to remove user.");
+      } finally {
+        setOpenDialog(false);
+        setSelected(null);
       }
     }
   };
@@ -214,11 +193,28 @@ const Team = () => {
             <table className="w-full mb-5">
               <TableHeader />
               <tbody>
-                {users.map((user, index) => (
+                {!loading && !loadError && users.map((user, index) => (
                   <TableRow key={user._id || index} user={user} />
                 ))}
               </tbody>
             </table>
+            {loading && <Loading message="Loading team..." />}
+            {!loading && loadError && (
+              <div className="py-8 text-center text-sm text-gray-600">
+                <p className="mb-3">{loadError}</p>
+                <Button
+                  label="Try again"
+                  type="button"
+                  className="bg-blue-600 text-white rounded-md px-4 py-2"
+                  onClick={loadUsers}
+                />
+              </div>
+            )}
+            {!loading && !loadError && users.length === 0 && (
+              <p className="py-8 text-center text-sm text-gray-500">
+                No teachers or students yet. Use &ldquo;Add New User&rdquo; to add one.
+              </p>
+            )}
           </div>
         </div>
       </div>

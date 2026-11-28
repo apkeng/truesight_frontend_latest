@@ -5,17 +5,8 @@ import { Dialog } from "@headlessui/react";
 import Textbox from "./Textbox";
 import Loading from "./Loading";
 import Button from "./Button";
-import { emailSignUp } from "../firebase/auth";
-import { db } from "../firebase/firebase-config";
-import {
-  doc,
-  getDoc,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-} from "firebase/firestore";
-import { ToastContainer, toast } from "react-toastify";
-import Cookies from "js-cookie";
+import { createInstituteUser, updateUser } from "../utils/apiServices";
+import { toast } from "react-toastify";
 
 const AddUser = ({ open, setOpen, userData, onUserAddedOrUpdated }) => {
   const defaultValues = userData ?? { isActive: true };
@@ -33,8 +24,6 @@ const AddUser = ({ open, setOpen, userData, onUserAddedOrUpdated }) => {
 
   const [isLoading, setIsLoading] = useState(false);
   const [isUpdating] = useState(!!userData);
-  const [instituteCode, setInstituteCode] = useState("");
-  const [instituteName, setInstituteName] = useState("");
 
   // Set default education level for teachers (Level-1) when role changes
   useEffect(() => {
@@ -42,23 +31,6 @@ const AddUser = ({ open, setOpen, userData, onUserAddedOrUpdated }) => {
       setValue("educationLevel", "Teacher");
     }
   }, [selectedRole, setValue, isUpdating]);
-
-  useEffect(() => {
-    // Fetch the institute when the component mounts based on the uid from cookies
-    const fetchInstitute = async () => {
-      const uid = Cookies.get("uid");
-      if (uid) {
-        const userDoc = doc(db, "users", uid);
-        const docSnap = await getDoc(userDoc);
-        if (docSnap.exists()) {
-          setInstituteCode(docSnap.data().instituteCode || "");
-          setInstituteName(docSnap.data().instituteName || ""); // Assuming 'instituteName' is a field in the document
-        }
-      }
-    };
-
-    fetchInstitute();
-  }, []);
 
   const handleOnSubmit = async (data) => {
     setIsLoading(true);
@@ -70,42 +42,29 @@ const AddUser = ({ open, setOpen, userData, onUserAddedOrUpdated }) => {
         data.educationLevel = "Teacher";
       }
       
+      // Both go through the backend (Admin SDK). Creating the account in the
+      // browser used to sign the admin in as the new user, and Firestore
+      // writes from the browser are refused because it isn't signed in.
       if (isUpdating) {
-        const userDoc = doc(db, "users", userData.uid);
-        await updateDoc(userDoc, {
+        await updateUser(userData.uid || userData._id, {
           name: data.name,
           email: data.email,
           role: data.role,
           isActive: data.isActive,
           educationLevel: data.educationLevel || (data.role === "Level-1" ? "Teacher" : null),
-        })
-          .then(() => {
-            updatedUser = { ...userData, ...data };
-            toast.success("User updated successfully!");
-            onUserAddedOrUpdated(updatedUser);
-          })
-          .catch((error) => {
-            console.error("Error updating user:", error);
-            toast.error("Failed to update user.");
-          });
+        });
+        updatedUser = { ...userData, ...data };
+        toast.success("User updated successfully!");
+        onUserAddedOrUpdated(updatedUser);
       } else {
-        const userCredential = await emailSignUp(data.email, data.password);
-        const uid = userCredential.user.uid;
-        const newUserDoc = doc(db, "users", uid);
-        const newUser = {
-          uid,
+        updatedUser = await createInstituteUser({
           name: data.name,
           email: data.email,
+          password: data.password,
           role: data.role,
           isActive: data.isActive,
           educationLevel: data.educationLevel || (data.role === "Level-1" ? "Teacher" : null),
-          instituteCode,
-          instituteName,
-          createdAt: serverTimestamp(),
-        };
-
-        await setDoc(newUserDoc, newUser);
-        updatedUser = newUser;
+        });
         toast.success("User added successfully!");
         onUserAddedOrUpdated(updatedUser);
       }
@@ -120,7 +79,6 @@ const AddUser = ({ open, setOpen, userData, onUserAddedOrUpdated }) => {
 
   return (
     <ModalWrapper open={open} setOpen={setOpen}>
-      <ToastContainer autoClose={2000} />
       <form onSubmit={handleSubmit(handleOnSubmit)}>
         <Dialog.Title
           as="h2"
@@ -184,7 +142,6 @@ const AddUser = ({ open, setOpen, userData, onUserAddedOrUpdated }) => {
               style={{ height: "40px" }}
             >
               <option value="">Select Role</option>
-              <option value="Institute Admin">Institute Admin</option>
               <option value="Level-1">User (Level-1) - Teacher</option>
               <option value="Level-2">User (Level-2) - Student</option>
             </select>

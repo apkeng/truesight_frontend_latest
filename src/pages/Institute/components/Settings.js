@@ -1,6 +1,6 @@
 import React from "react";
 import { useForm } from "react-hook-form";
-import { ToastContainer, toast } from "react-toastify";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Textbox from "../../../components/Textbox";
 import Button from "../../../components/Button";
@@ -39,7 +39,6 @@ export default function ChangePassword() {
 
   return (
     <>
-      <ToastContainer autoClose={2000} />
       <div className="bg-white mt-3 px-2 md:px-4 py-4 shadow-md rounded">
         <div className="container mx-auto px-4">
           <h2 className="text-2xl font-semibold leading-tight py-2">
