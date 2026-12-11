@@ -56,6 +56,9 @@ async function writeViaRest(doc) {
       signal: controller.signal,
     });
     if (!res.ok) throw new Error(`Firestore REST ${res.status}`);
+    // "projects/…/documents/demoRequests/<id>"
+    const body = await res.json().catch(() => ({}));
+    return String(body.name || "").split("/").pop() || null;
   } finally {
     clearTimeout(timer);
   }
@@ -68,7 +71,8 @@ async function writeViaSdk(doc) {
     import("../../firebase/firebase-config"),
     import("firebase/firestore"),
   ]);
-  await withTimeout(addDoc(collection(db, "demoRequests"), doc), TIMEOUT_MS, "Firestore SDK timeout");
+  const ref = await withTimeout(addDoc(collection(db, "demoRequests"), doc), TIMEOUT_MS, "Firestore SDK timeout");
+  return ref.id;
 }
 
 function sendToSheets(payload) {
@@ -84,6 +88,11 @@ function sendToSheets(payload) {
   });
 }
 
+/**
+ * Saves the registration and resolves to its demoRequests id (null when only
+ * the sheet copy could be saved). The id goes into the payment's notes so the
+ * webhook can match the payment to this registration exactly.
+ */
 export async function submitRegistration(form) {
   const payload = {
     firstName: form.firstName.trim(),
@@ -109,14 +118,12 @@ export async function submitRegistration(form) {
   sheets.catch(() => {});
 
   try {
-    await writeViaRest(doc);
-    return;
+    return await writeViaRest(doc);
   } catch (restError) {
     console.warn("Registration REST write failed, retrying with the SDK:", restError);
   }
   try {
-    await writeViaSdk(doc);
-    return;
+    return await writeViaSdk(doc);
   } catch (sdkError) {
     console.error("Registration Firestore write failed:", sdkError);
   }
@@ -124,6 +131,7 @@ export async function submitRegistration(form) {
   await sheets.catch(() => {
     throw new Error("We couldn't send your details. Please check your connection and try again.");
   });
+  return null;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

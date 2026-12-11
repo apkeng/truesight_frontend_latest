@@ -996,6 +996,8 @@
   width: 100%;
   max-width: 520px;
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px); /* mobile: the visible height, not behind the URL bar */
+  overscroll-behavior: contain;
   overflow-y: auto;
   background: var(--card);
   border: 1px solid var(--line);
@@ -1060,6 +1062,20 @@
 .tsl .alert { padding: 12px 14px; border-radius: 12px; font-size: 13px; font-weight: 600; line-height: 1.5; }
 .tsl .alert.err { background: #3a1a22; color: #ffb4b4; }
 .tsl .alert.ok { background: #12352a; color: #a7f0cc; }
+.tsl .alert:not(.err):not(.ok) { background: #2a2f45; color: var(--ink); }
+
+/* registration: step indicator, details summary, success badge */
+.tsl .tsl-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 18px; font-size: 12px; font-weight: 700; color: var(--dim); }
+.tsl .tsl-steps li { display: flex; align-items: center; gap: 8px; }
+.tsl .tsl-steps .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); font-size: 11px; }
+.tsl .tsl-steps li.on { color: var(--ink); }
+.tsl .tsl-steps li.on .n { background: var(--yellow); border-color: var(--yellow); color: #0b1020; }
+.tsl .tsl-steps li.done .n { background: #12352a; border-color: #12352a; color: #a7f0cc; }
+.tsl .tsl-summary { margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 14px; }
+.tsl .tsl-summary dt { color: var(--dim); font-weight: 600; }
+.tsl .tsl-summary dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.tsl .tsl-done-badge { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #12352a; color: #a7f0cc; font-size: 26px; font-weight: 800; }
+.tsl .modal-x:disabled, .tsl .link-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .tsl .spinner {
   width: 16px;
   height: 16px;
