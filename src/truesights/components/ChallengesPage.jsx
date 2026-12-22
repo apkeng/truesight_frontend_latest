@@ -1264,9 +1264,9 @@ export default function ChallengesPage() {
                         </button>
                       </div>
                     ) : item.status === 'finished' ? (
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Your Score:</span>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                          <span style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>{isMobile ? 'Score:' : 'Your Score:'}</span>
                           <strong style={{ fontSize: '13px', color: item.userScore?.won ? '#059669' : '#0B3A6F' }}>
                             {item.userScore?.correct ?? 0}/{item.userScore?.total}
                           </strong>
@@ -1297,7 +1297,7 @@ export default function ChallengesPage() {
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                           </svg>
-                          <span>{item.chat?.count ? 'Chat' : 'Message'}</span>
+                          <span style={{ whiteSpace: 'nowrap' }}>{item.chat?.count ? 'Chat' : 'Message'}</span>
                           {item.chat?.unread && (
                             <span aria-label="Unread messages" style={{ position: 'absolute', top: '-4px', right: '-4px', width: '10px', height: '10px', borderRadius: '50%', background: '#EF4444', border: '2px solid #FFFFFF' }} />
                           )}
@@ -1329,7 +1329,7 @@ export default function ChallengesPage() {
                             e.currentTarget.style.transform = 'none';
                           }}
                         >
-                          <span>Compare Results</span>
+                          <span style={{ whiteSpace: 'nowrap' }}>{isMobile ? 'Compare' : 'Compare Results'}</span>
                           <Icon name="chevronRight" size={12} color="#FFFFFF" />
                         </button>
                         </div>

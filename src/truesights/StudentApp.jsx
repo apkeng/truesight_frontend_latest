@@ -564,7 +564,7 @@ function Shell() {
             { id: 'dashboard', label: 'Home', icon: 'dashboard' },
             { id: 'projects', label: 'Roadmaps', icon: 'allProjects' },
             { id: 'ask-textbook', label: 'Ask AI', icon: 'askTextbook', isCenter: true },
-            { id: 'challenges', label: 'Quizzes', icon: 'challenges' },
+            { id: 'challenges', label: 'Socialize', icon: 'challenges' },
             { id: 'rewards', label: 'Rewards', icon: 'rewards' }
           ].map((tab) => {
             const isActive =
