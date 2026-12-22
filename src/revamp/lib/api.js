@@ -103,6 +103,9 @@ export const api = {
   challengeTopics: () => apiClient.get(v2("/learn/challenge-topics")).then((r) => r.domains),
   peers: (q) => apiClient.get(v2(`/learn/peers?q=${encodeURIComponent(q || "")}`)).then((r) => r.peers),
   compare: (id) => apiClient.get(v2(`/learn/challenges/${id}/compare`)),
+  // Post-match chat with the opponent (open once both have played).
+  challengeMessages: (id) => apiClient.get(v2(`/learn/challenges/${id}/messages`)),
+  sendChallengeMessage: (id, text) => apiClient.post(v2(`/learn/challenges/${id}/messages`), { text }),
   createChallenge: ({ topic, domain, opponentId }) =>
     createChallenge({ topic, domain, opponentId, challengeType: "async", matchingType: "invite" }),
   acceptChallenge,

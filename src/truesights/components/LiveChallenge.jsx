@@ -1343,7 +1343,7 @@ export default function LiveChallenge() {
               {challengeOutcome?.status === 'completed'
                 ? challengeOutcome.winner === 'tie'
                   ? "Both players finished - it's a tie!"
-                  : 'Both players finished - compare scores on the Challenges page.'
+                  : 'Both players finished - compare scores and chat with your opponent on the Socialize page.'
                 : 'Waiting for your peer to play. The winner earns double points.'}
             </div>
           )}

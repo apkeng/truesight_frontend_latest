@@ -23,7 +23,7 @@ export default function Sidebar({
     { id: 'projects-hub', label: 'Project Roadmaps', icon: 'allProjects' },
     { id: 'rewards', label: 'Rewards', icon: 'rewards' },
     { id: 'results', label: 'Results', icon: 'results' },
-    { id: 'challenges', label: 'Challenges', icon: 'challenges' },
+    { id: 'challenges', label: 'Socialize', icon: 'challenges' },
     { id: 'ask-textbook', label: 'Ask a Textbook', icon: 'askTextbook' },
     { id: 'events', label: 'Events', icon: 'events' },
     { id: 'notifications', label: 'Updates', icon: 'notifications', isAction: true },

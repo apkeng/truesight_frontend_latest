@@ -28,7 +28,7 @@ export const linkFor = (ref) => {
       return `${B}/projects?${q}`;
     }
     case "challenge":
-      return `${B}/challenges?${new URLSearchParams({ ...(ref.tab ? { tab: ref.tab } : {}), [ref.compare ? "compare" : "highlight"]: ref.id })}`;
+      return `${B}/challenges?${new URLSearchParams({ ...(ref.tab ? { tab: ref.tab } : {}), [ref.chat ? "chat" : ref.compare ? "compare" : "highlight"]: ref.id })}`;
     case "order":
       return `${B}/rewards/orders?highlight=${ref.id}`;
     case "event":
@@ -50,7 +50,7 @@ export const actionFor = (n) => {
     case "project_failed":
       return "Try again";
     case "challenge":
-      return n.ref.compare ? "Compare results" : n.type === "challenge_received" ? "Respond" : "Open challenge";
+      return n.ref.chat ? "Reply" : n.ref.compare ? "Compare results" : n.type === "challenge_received" ? "Respond" : "Open challenge";
     case "order":
       return "Track order";
     case "event":

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Icon from '../design-system/icons';
 import ModalPortal from './ModalPortal';
+import ChallengeChat from './ChallengeChat';
 
 // ============================================================================
 // VERIFIED PEERS DATABASE FOR DIRECT ENGAGEMENT
@@ -48,7 +49,8 @@ const toItem = (c) => {
     createdAt: c.completedAt ? new Date(c.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : timeAgo(c.createdAt),
     userScore: score(c.myResult, c.outcome === 'victory'),
     opponentScore: score(c.peerResult, c.outcome === 'defeat'),
-    outcome: c.outcome
+    outcome: c.outcome,
+    chat: c.chat || { open: false, unread: false, count: 0 }
   };
 };
 
@@ -149,15 +151,19 @@ export default function ChallengesPage() {
   const [selectedComparisonModal, setSelectedComparisonModal] = useState(null);
   const compare = useQuery(selectedComparisonModal ? keys.compare(selectedComparisonModal.id) : null, () => api.compare(selectedComparisonModal.id), { staleMs: 300_000 });
 
-  // ?compare=<id> / ?highlight=<id> from a notification.
+  // Post-match chat thread with the opponent
+  const [chatWith, setChatWith] = useState(null);
+
+  // ?compare=<id> / ?chat=<id> / ?highlight=<id> from a notification.
   useEffect(() => {
-    const target = challenges.find((c) => c.id === (params.get('compare') || params.get('highlight')));
+    const target = challenges.find((c) => c.id === (params.get('chat') || params.get('compare') || params.get('highlight')));
     if (!target) return;
     setActiveTab(target.status === 'request' ? 'requests' : target.status === 'finished' ? 'finished' : 'my-challenges');
-    if (params.get('compare') && target.status === 'finished') setSelectedComparisonModal(target);
+    if (params.get('chat') && target.status === 'finished') setChatWith(target);
+    else if (params.get('compare') && target.status === 'finished') setSelectedComparisonModal(target);
     setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [challenges]);
+  }, [challenges, params]);
 
   // Question-by-question comparison from /challenges/:id/compare.
   const comparisonQuestions = useMemo(() => {
@@ -604,6 +610,9 @@ export default function ChallengesPage() {
           >
             <Icon name="checkCircle" size={14} color={activeTab === 'finished' ? '#FFFFFF' : 'currentColor'} />
             <span>Finished</span>
+            {finishedList.some((c) => c.chat?.unread) && (
+              <span aria-label="Unread messages" style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#EF4444', display: 'inline-block' }} />
+            )}
             <span
               style={{
                 background: activeTab === 'finished' ? 'rgba(255, 255, 255, 0.2)' : '#F1F5F9',
@@ -1262,6 +1271,37 @@ export default function ChallengesPage() {
                             {item.userScore?.correct ?? 0}/{item.userScore?.total}
                           </strong>
                         </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setChatWith(item)}
+                          title={item.chat?.preview ? `${item.chat.lastFromMe ? 'You' : item.opponent.name}: ${item.chat.preview}` : `Message ${item.opponent.name}`}
+                          style={{
+                            position: 'relative',
+                            background: '#FFFFFF',
+                            border: '1px solid #CBD5E1',
+                            borderRadius: '8px',
+                            padding: '7px 14px',
+                            color: '#0B3A6F',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            transition: 'all 0.15s ease'
+                          }}
+                          onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#0B3A6F'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#CBD5E1'; }}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                          </svg>
+                          <span>{item.chat?.count ? 'Chat' : 'Message'}</span>
+                          {item.chat?.unread && (
+                            <span aria-label="Unread messages" style={{ position: 'absolute', top: '-4px', right: '-4px', width: '10px', height: '10px', borderRadius: '50%', background: '#EF4444', border: '2px solid #FFFFFF' }} />
+                          )}
+                        </button>
                         <button
                           type="button"
                           onClick={() => setSelectedComparisonModal(item)}
@@ -1292,6 +1332,7 @@ export default function ChallengesPage() {
                           <span>Compare Results</span>
                           <Icon name="chevronRight" size={12} color="#FFFFFF" />
                         </button>
+                        </div>
                       </div>
                     ) : item.status === 'waiting' ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}>
@@ -2342,6 +2383,23 @@ export default function ChallengesPage() {
                   Results verified & cryptographically recorded
                 </span>
               </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => { setChatWith(selectedComparisonModal); setSelectedComparisonModal(null); }}
+                style={{
+                  background: '#FEE047',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '8px 16px',
+                  color: '#0B1A2B',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  cursor: 'pointer'
+                }}
+              >
+                Message {selectedComparisonModal.opponent.name.split(' ')[0]}
+              </button>
               <button
                 type="button"
                 onClick={() => setSelectedComparisonModal(null)}
@@ -2361,10 +2419,14 @@ export default function ChallengesPage() {
               >
                 Close Comparison
               </button>
+              </div>
             </div>
           </div>
         </ModalPortal>
       )}
+
+      {/* 6. POST-MATCH CHAT WITH THE OPPONENT */}
+      {chatWith && <ChallengeChat challenge={chatWith} onClose={() => setChatWith(null)} isMobile={isMobile} />}
 
     </div>
   );
