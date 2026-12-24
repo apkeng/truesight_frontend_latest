@@ -492,6 +492,9 @@ function Shell() {
             display: 'flex',
             flexDirection: 'column',
             minHeight: 0,
+            // On phones <main> scrolls. A wrapper squashed to its height would lose
+            // the bottom padding that keeps the last card clear of the tab bar.
+            flexShrink: isMobile ? 0 : 1,
             justifyContent: currentScreen === 'dashboard' && !isMobile ? 'space-between' : 'flex-start',
             gap: isQuizMode || isAskTextbook ? '0' : '16px'
           }}

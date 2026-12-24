@@ -5,7 +5,7 @@ import { useDashboard } from '../data';
 import { downloadCalendar, toEventView } from '../eventView';
 import { pathFor, useTS } from '../session';
 
-/** The next three events (from /api/v2/dashboard); registration links out. */
+/** The next events, in a scrolling list (from /api/v2/dashboard); registration links out. */
 export default function UpcomingEvents() {
   const { go } = useTS();
   const { data } = useDashboard();
