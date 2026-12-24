@@ -304,14 +304,13 @@ export default function Landing() {
           <div className="hero-inner">
             <div className="hero-copy">
               <span className="hero-kicker" data-reveal="1">
-                For engineering students who study on their own
+                For the hours you study alone
               </span>
               <h1 data-reveal="2">
-                <Highlight>Self-study</Highlight> from your own syllabus and reference PDFs.
+                Making <Highlight>self-study</Highlight> easier
               </h1>
               <p className="hero-sub" data-reveal="3">
-                Upload a syllabus, get a paced roadmap, learn at your level, quiz your recall, and earn points you can spend on
-                real rewards.
+                Start with your own syllabus and win REAL rewards, delivered to your doorstep
               </p>
               <div className="hero-ctas" data-reveal="4">
                 <button type="button" className="btn btn-y" onClick={() => start()}>
